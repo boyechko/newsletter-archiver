@@ -48,7 +48,7 @@ def _make_part(content: bytes, content_type: str, url: str) -> email.mime.base.M
     return part
 
 
-def _collect(html: bytes, base_url: str, session: requests.Session) -> dict[str, tuple[bytes, str]]:
+def _collect(html: bytes, base_url: str, session: requests.Session, embed_fonts: bool = False) -> dict[str, tuple[bytes, str]]:
     """Return {url: (content, content_type)} for all embeddable resources referenced by the HTML."""
     soup = bs4.BeautifulSoup(html, "html.parser")
     queue: list[str] = []
@@ -85,12 +85,15 @@ def _collect(html: bytes, base_url: str, session: requests.Session) -> dict[str,
                 if abs_ref not in resources:
                     sub = _fetch(session, abs_ref)
                     if sub:
-                        resources[abs_ref] = sub
+                        sub_content, sub_ct = sub
+                        if not embed_fonts and sub_ct.startswith("font/"):
+                            continue
+                        resources[abs_ref] = (sub_content, sub_ct)
 
     return resources
 
 
-def save_mhtml(url: str, output: str | Path) -> None:
+def save_mhtml(url: str, output: str | Path, *, embed_fonts: bool = False) -> None:
     session = requests.Session()
     session.headers["User-Agent"] = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -102,7 +105,7 @@ def save_mhtml(url: str, output: str | Path) -> None:
     r.raise_for_status()
     html = r.content
 
-    resources = _collect(html, url, session)
+    resources = _collect(html, url, session, embed_fonts=embed_fonts)
 
     msg = email.mime.multipart.MIMEMultipart("related", type="text/html")
     msg["From"] = "<Saved by newsletter-archiver>"
