@@ -61,9 +61,6 @@ def _collect(html: bytes, base_url: str, session: requests.Session, embed_fonts:
         if "stylesheet" in (rel if isinstance(rel, list) else rel.split()):
             queue.append(_absolute(tag["href"], base_url))
 
-    for tag in soup.find_all("script", src=True):
-        queue.append(_absolute(tag["src"], base_url))
-
     resources: dict[str, tuple[bytes, str]] = {}
 
     for url in queue:
